@@ -1,5 +1,7 @@
 # rex-page-events
 
+Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
+
 REX module that records page, tab, and window lifecycle events and transmits them through the REX event bus (so downstream modules like `rex-passive-data-kit` and `rex-local-download` persist them).
 
 ## Overview
