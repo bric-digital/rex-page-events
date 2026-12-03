@@ -3,7 +3,7 @@ import $ from 'jquery'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 
-import { REXUIDefinition } from '@bric/rex-core/common'
+import { REXUIDefinition } from '@bric/rex-core/types'
 import { rexCorePlugin, REXExtensionModule, registerREXModule } from '@bric/rex-core/extension'
 
 rexCorePlugin.loadInitialConfigation('config.json')

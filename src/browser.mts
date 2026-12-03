@@ -1,4 +1,10 @@
 import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
+import {
+  type REXConfiguration,
+  type REXMessageResponse,
+  type REXWaitForConfigurationMessage,
+  type REXWaitForConfigurationMessageResponse,
+} from '@bric/rex-core/types'
 
 import { watchClicks } from './clicks.mjs'
 import { type ClickMessage, type PageEventMessage, type REXPageEventsConfiguration, type ScrollPosition } from './types.mjs'
@@ -30,12 +36,26 @@ function browserSignalsScrollEnd(): boolean {
   return 'onscrollend' in window
 }
 
-function waitForConfiguration(): Promise<Record<string, unknown> | undefined> {
-  return chrome.runtime.sendMessage({ messageType: 'waitForConfiguration', event: { timeout: CONFIGURATION_TIMEOUT_MS } })
+function waitForConfiguration(): Promise<REXConfiguration> {
+  const message: REXWaitForConfigurationMessage = {
+    messageType: 'waitForConfiguration',
+    timeoutMs: CONFIGURATION_TIMEOUT_MS,
+  }
+
+  return chrome.runtime.sendMessage(message)
+    .then((responses: REXMessageResponse[] | undefined) => {
+      const reply = responses?.find((response) => response.messageType === 'waitForConfiguration')
+
+      if (reply?.outcome !== 'success') {
+        throw new Error(reply?.error?.message ?? 'no waitForConfiguration reply')
+      }
+
+      return (reply as REXWaitForConfigurationMessageResponse).configuration
+    })
 }
 
-function readScrollPauseMs(configuration: Record<string, unknown> | undefined): number {
-  const pageEvents = configuration?.page_events as REXPageEventsConfiguration | undefined
+function readScrollPauseMs(configuration: REXConfiguration): number {
+  const pageEvents = configuration.page_events as REXPageEventsConfiguration | undefined
   const pauseMs = pageEvents?.scroll_pause_delay
 
   if (typeof pauseMs === 'number' && Number.isFinite(pauseMs) && pauseMs > 0) {

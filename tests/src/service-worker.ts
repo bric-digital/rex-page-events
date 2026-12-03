@@ -25,23 +25,29 @@ class TestPageEventsModule extends REXServiceWorkerModule {
     })
   }
 
-  logEvent(event:any) {
-    console.log('logEvent')
-    console.log(event)
-
-    if (event !== undefined) {
-      if (['', null, undefined].includes(event['name']) == false) {
-        this.loggedEvents.push(event)
-      }
-    }
-  }
-
   handleMessage(message:any, sender:any, sendResponse:(response:any) => void):boolean  { // eslint-disable-line @typescript-eslint/no-explicit-any
     console.log('message')
     console.log(message)
     
     if (message.messageType == 'fetchLoggedTestEvents') {
       sendResponse(this.loggedEvents)
+
+      return true
+    }
+
+    if (message.messageType == 'persistEvent') {
+      this.loggedEvents.push({
+        name: message.name,
+        source: message.source,
+        when: message.when.timestamp(),
+        ...message.payload,
+      })
+
+      sendResponse({
+        messageType: message.messageType,
+        handler: 'test-page-events',
+        outcome: 'success',
+      })
 
       return true
     }

@@ -105,6 +105,7 @@ export async function waitForPageEventsConfig(serviceWorker) {
 export async function resetCaptured(serviceWorker) {
   await serviceWorker.evaluate(() => {
     self.__capturedEvents = []
+    self.__capturedPersistMessages = []
     self.__capturedUrlActive = []
   })
 }

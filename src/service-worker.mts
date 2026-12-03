@@ -1,8 +1,15 @@
-import { type REXConfiguration } from '@bric/rex-core/common'
+import {
+  DateString,
+  type REXConfiguration,
+  type REXMessage,
+  type REXMessageResponse,
+  type REXPersistentEventMessage,
+  type REXWaitForConfigurationMessage,
+  type REXWaitForConfigurationMessageResponse,
+} from '@bric/rex-core/types'
 import rexCorePlugin, {
   REXServiceWorkerModule,
   registerREXModule,
-  dispatchEvent,
 } from '@bric/rex-core/service-worker'
 
 import { type TabState, loadTabState, newTabState, saveTabState } from './tab-state.mjs'
@@ -14,6 +21,7 @@ import {
 } from './types.mjs'
 
 const EVENT_NAME = 'rex-page-event'
+const MODULE_NAME = 'rex-page-events'
 const LOG_PREFIX = '[rex-page-events]'
 const CONFIGURATION_TIMEOUT_MS = 10000
 const SLOW_HANDLER_WARNING_MS = 10000
@@ -99,11 +107,19 @@ class REXPageEventsServiceWorkerModule extends REXServiceWorkerModule {
   }
 
   refreshConfiguration() {
-    rexCorePlugin.handleMessage({
+    const waitMessage: REXWaitForConfigurationMessage = {
       messageType: 'waitForConfiguration',
-      event: { timeout: CONFIGURATION_TIMEOUT_MS }
-    }, null, (configuration: REXConfiguration) => {
-      this.applyConfiguration(configuration)
+      timeoutMs: CONFIGURATION_TIMEOUT_MS,
+    }
+
+    rexCorePlugin.handleMessage(waitMessage, null, (responses: REXMessageResponse[]) => {
+      const reply = responses.find((response) => response.messageType === 'waitForConfiguration')
+
+      if (reply?.outcome === 'success') {
+        this.applyConfiguration((reply as REXWaitForConfigurationMessageResponse).configuration)
+      } else {
+        console.debug(`${LOG_PREFIX} no configuration`, reply?.error)
+      }
     })
   }
 
@@ -116,18 +132,26 @@ class REXPageEventsServiceWorkerModule extends REXServiceWorkerModule {
   }
 
   handleMessage(
-    message: PageEventMessage | ClickMessage,
-    sender: chrome.runtime.MessageSender,
-    sendResponse: (response: unknown) => void
+    message: REXMessage,
+    sender: chrome.runtime.MessageSender | null,
+    sendResponse: (response: REXMessageResponse) => void
   ): boolean {
     if (message.messageType === 'pageClick') {
-      this.enqueue(() => this.recordClick(message, sender))
-      sendResponse({ success: true })
+      const clickMessage = message as ClickMessage
+
+      if (sender !== null) {
+        this.enqueue(() => this.recordClick(clickMessage, sender))
+      }
+      sendResponse(successReplyTo(message))
       return true
     }
     if (message.messageType === 'pageEvent') {
-      this.enqueue(() => this.recordPageEvent(message, sender))
-      sendResponse({ success: true })
+      const pageEventMessage = message as PageEventMessage
+
+      if (sender !== null) {
+        this.enqueue(() => this.recordPageEvent(pageEventMessage, sender))
+      }
+      sendResponse(successReplyTo(message))
       return true
     }
     return false
@@ -415,13 +439,11 @@ class REXPageEventsServiceWorkerModule extends REXServiceWorkerModule {
     }
 
     const payload: Record<string, unknown> = {
-      name: EVENT_NAME,
       event_type: eventType,
       session_id: state.sessionId,
       window_id: state.windowId,
       url,
       url_shown_at: urlShownAtMs ?? state.currentUrlShownAtMs,
-      date: dateMs,
     }
     if (tabId !== undefined) {
       payload.tab_id = tabId
@@ -435,7 +457,7 @@ class REXPageEventsServiceWorkerModule extends REXServiceWorkerModule {
       }
     }
 
-    dispatchEvent(payload as { name: string } & Record<string, unknown>)
+    persist(payload, dateMs)
   }
 
   private isEnabled(): boolean {
@@ -478,6 +500,32 @@ class REXPageEventsServiceWorkerModule extends REXServiceWorkerModule {
     this.tabState.set(tabId, state)
     return state
   }
+}
+
+function successReplyTo(message: REXMessage): REXMessageResponse {
+  return {
+    messageType: message.messageType,
+    handler: MODULE_NAME,
+    outcome: 'success',
+  }
+}
+
+function persist(payload: Record<string, unknown>, dateMs: number): void {
+  const message: REXPersistentEventMessage = {
+    messageType: 'persistEvent',
+    name: EVENT_NAME,
+    source: MODULE_NAME,
+    when: new DateString(new Date(dateMs)),
+    payload,
+  }
+
+  rexCorePlugin.handleMessage(message, null, (responses: REXMessageResponse[]) => {
+    for (const response of responses) {
+      if (response.outcome === 'error') {
+        console.warn(`${LOG_PREFIX} ${response.handler} could not persist a record`, response.error)
+      }
+    }
+  })
 }
 
 function clickExtrasOf(message: ClickMessage): Record<string, unknown> {

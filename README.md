@@ -2,11 +2,11 @@
 
 Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
 
-REX module that records page, tab, and window lifecycle events and transmits them through the REX event bus (so downstream modules like `rex-passive-data-kit` and `rex-local-download` persist them).
+REX module that records page, tab, and window lifecycle events and sends them to rex-core as `persistEvent` messages (so downstream modules like `rex-passive-data-kit` and `rex-local-download` persist them).
 
 ## Overview
 
-**rex-page-events** tracks when pages appear, disappear, gain focus, lose focus, when tabs open/navigate/close, and when browser windows close. Each observation produces a single event dispatched via `dispatchEvent` in rex-core. Records carry raw addresses and titles: hiding them by allow, filter and domain-only lists is the job of the `rex-page-events-redaction` content processor, which a collector runs before it stores a record.
+**rex-page-events** tracks when pages appear, disappear, gain focus, lose focus, when tabs open/navigate/close, and when browser windows close. Each observation produces a single `persistEvent` message, sent through rex-core's `handleMessage`, with `name` `rex-page-event`, `source` `rex-page-events`, the event's time in `when`, and every other field in `payload`. Records carry raw addresses and titles: hiding them by allow, filter and domain-only lists is the job of the `rex-page-events-redaction` content processor, which a collector runs before it stores a record.
 
 - Records page_show / page_hide / load / scroll / click (from content scripts)
 - Records tab_open / tab_url_change / tab_focus / tab_blur / tab_close / window_close (from the service worker). Focus comes only from the service worker, so it is recorded on every tab, including pages without the content script, and moving focus into a frame inside a page is not a focus change.
@@ -39,14 +39,14 @@ Every event shares the name `rex-page-event` and is distinguished by `event_type
 
 | Field | Source |
 |---|---|
-| `name` | Hardcoded: `"rex-page-event"` for every event |
+| `name` | The message's `name`: `"rex-page-event"` for every event |
 | `event_type` | One of the eleven types in the table above |
 | `session_id` | `crypto.randomUUID()` — minted once on `tab_open` (or on first observed event for a tab whose `onCreated` was missed), then attached to every subsequent event for that tab |
 | `tab_id` | `chrome.tabs.*` listeners (the active listener's `tabId` argument), or `sender.tab.id` for content-script-originated events |
 | `window_id` | Same listeners / `sender.tab.windowId` |
 | `url` | For service-worker events: the `chrome.tabs.Tab` handed to the listener. For content-script events (`page_show`, `page_hide`, `load`, `scroll`, `click`): `location.href` captured in the page context. |
 | `title` | Same two sources as `url` (`tab.title` in the service worker, `document.title` in the page). |
-| `date` | `Date.now()`, captured once per event. For `load`, the time `load` began (`performance.timeOrigin + loadEventStart`) |
+| `date` | The message's `when`, a rex-core `DateString`: `Date.now()`, captured once per event. For `load`, the time `load` began (`performance.timeOrigin + loadEventStart`) |
 | `persisted` | Only on `page_show` / `page_hide`: the `PageTransitionEvent.persisted` bfcache flag |
 | `scroll_position` | Only on `scroll`: a `ScrollPosition` object (`src/types.mts`) with `top` and `left` (`window.scrollY` and `window.scrollX`), `width` and `height` (`document.documentElement.clientWidth` and `clientHeight`, the visible area), and `document_height` and `document_width` (`scrollHeight` and `scrollWidth`, the full page, so scroll depth can be computed in both directions) |
 | `url_shown_at` | Present on **every** event: the `Date.now()` when the event's `url` became active in this tab. Reset on every `tab_url_change` (to `now`) and minted fresh at `tab_open`. This is the **deterministic join key** against `rex-history-visit.visit_time`. |
@@ -61,6 +61,8 @@ Every event shares the name `rex-page-event` and is distinguished by `event_type
 | `window_id` (on `window_close`) | From `chrome.windows.onRemoved` |
 
 ### Example records
+
+Each example shows a record as a collector such as `rex-passive-data-kit` stores it: the message's `name`, its `when` as `date` in epoch milliseconds, and the fields of its `payload`.
 
 **`tab_open`** — a new tab appears. `url_shown_at` equals `date` because the URL just became active. When Chrome reports an opener tab (e.g. middle-click on a link), `opener_tab_id` and `opener_url` are included — see **Cross-tab referral linkage** below:
 

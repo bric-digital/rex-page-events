@@ -1,3 +1,5 @@
+import { type REXMessage } from '@bric/rex-core/types'
+
 export type BrowserEventType = 'page_show' | 'page_hide' | 'load' | 'scroll'
 
 export type PageEventType =
@@ -23,7 +25,7 @@ export interface ScrollPosition {
   document_width: number
 }
 
-export interface PageEventMessage {
+export interface PageEventMessage extends REXMessage {
   messageType: 'pageEvent'
   event_type: BrowserEventType
   url: string
@@ -37,7 +39,7 @@ export interface ClickClaim {
   destination_url?: string
 }
 
-export interface ClickMessage {
+export interface ClickMessage extends REXMessage {
   messageType: 'pageClick'
   click_id: string
   url: string

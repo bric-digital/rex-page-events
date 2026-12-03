@@ -1,6 +1,6 @@
 {
     "name": "@bric/rex-page-events",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "REX module that records page, tab, and window lifecycle events and clicks.",
     "keywords": [
         "extension",
@@ -34,8 +34,8 @@
         "release:tag": "node scripts/tag-release.mjs"
     },
     "dependencies": {
-        "@bric/rex-core": "github:bric-digital/rex-core#v0.1.0",
-        "@bric/rex-types": "github:bric-digital/rex-types"
+        "@bric/rex-core": "github:bric-digital/rex-core#messaging-refactor",
+        "@bric/rex-types": "github:bric-digital/rex-types#messaging-refactor"
     },
     "devDependencies": {
         "@playwright/test": "1.65.0",

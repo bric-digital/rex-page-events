@@ -79,7 +79,7 @@ test.describe('click records', () => {
     })
     expect(typeof clicks[0].click_id).toBe('string')
     expect(clicks[0].click_id.length).toBeGreaterThan(0)
-    expect(Number.isInteger(clicks[0].date)).toBe(true)
+    expect(Number.isInteger(clicks[0].when)).toBe(true)
     expect(clicks[0].timestamp).toBeUndefined()
     expect(typeof clicks[0].session_id).toBe('string')
     expect(Number.isInteger(clicks[0].tab_id)).toBe(true)

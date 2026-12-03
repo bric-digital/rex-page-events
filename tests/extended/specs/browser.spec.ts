@@ -114,12 +114,12 @@ test.describe('REX Page Events in pages', () => {
     const loads = (await pageEventsOf(serviceWorker, 'load')).filter((event) => event.url === url)
 
     expect(loads.length).toBe(1)
-    expect(Number.isInteger(loads[0].date)).toBe(true)
-    expect(Math.abs(loads[0].date - await loadStartOf(page))).toBeLessThanOrEqual(5)
+    expect(Number.isInteger(loads[0].when)).toBe(true)
+    expect(Math.abs(loads[0].when - await loadStartOf(page))).toBeLessThanOrEqual(5)
 
     const [start] = await scrollsOf(serviceWorker, url)
 
-    expect(start.date).toBeGreaterThan(loads[0].date)
+    expect(start.when).toBeGreaterThan(loads[0].when)
   })
 
   test('a page still loading when the browser part arrives records load when it finishes', async ({ context, serviceWorker }) => {
@@ -141,12 +141,12 @@ test.describe('REX Page Events in pages', () => {
 
     const [load] = (await pageEventsOf(serviceWorker, 'load')).filter((event) => event.url === url)
 
-    expect(Number.isInteger(load.date)).toBe(true)
-    expect(Math.abs(load.date - await loadStartOf(page))).toBeLessThanOrEqual(5)
+    expect(Number.isInteger(load.when)).toBe(true)
+    expect(Math.abs(load.when - await loadStartOf(page))).toBeLessThanOrEqual(5)
 
     const [start] = await scrollsOf(serviceWorker, url)
 
-    expect(start.date).toBeLessThan(load.date)
+    expect(start.when).toBeLessThan(load.when)
   })
 
   test('a page left before it finishes loading, and not cached, records no load', async ({ context, serviceWorker }) => {
@@ -232,7 +232,7 @@ test.describe('REX Page Events in pages', () => {
     await page.waitForTimeout(500)
 
     const pauses = (await scrollsOf(serviceWorker, url)).slice(1)
-    const gaps = pauses.slice(1).map((event, index) => event.date - pauses[index].date)
+    const gaps = pauses.slice(1).map((event, index) => event.when - pauses[index].when)
 
     expect(pauses.length).toBeGreaterThan(0)
     expect(pauses.length).toBeLessThan(10)
@@ -262,7 +262,7 @@ test.describe('REX Page Events in pages', () => {
     const scrolls = await scrollsOf(serviceWorker, url)
 
     expect(scrolls.map((event) => event.scroll_position.top)).toEqual([0, 500, 1000])
-    expect(scrolls[2].date - scrolls[1].date).toBeGreaterThanOrEqual(400)
+    expect(scrolls[2].when - scrolls[1].when).toBeGreaterThanOrEqual(400)
   })
 
   test('without scrollend, scrolling records one position per pause and none while it continues', async ({ context, serviceWorker }) => {
