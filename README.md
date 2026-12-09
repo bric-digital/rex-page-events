@@ -6,14 +6,14 @@ REX module that records page, tab, and window lifecycle events and sends them to
 
 ## Overview
 
-**rex-page-events** tracks when pages appear, disappear, gain focus, lose focus, when tabs open/navigate/close, and when browser windows close. Each observation produces a single `persistEvent` message, sent through rex-core's `handleMessage`, with `name` `rex-page-event`, `source` `rex-page-events`, the event's time in `when`, and every other field in `payload`. Records carry raw addresses and titles: hiding them by allow, filter and domain-only lists is the job of the `rex-page-events-redaction` content processor, which a collector runs before it stores a record.
+**rex-page-events** tracks when pages appear, disappear, gain focus, lose focus, when tabs open/navigate/close, and when browser windows close. Each observation produces a single `persistEvent` message, sent through rex-core's `handleMessage`, with `name` `rex-page-event`, `source` `rex-page-events`, the event's time in `when`, and every other field in `payload`. Records carry raw addresses and titles: hiding them by allow, filter and domain-only lists is the job of the `rex-content-processing-redaction-url` content processor, which a collector runs before it stores a record.
 
 - Records page_show / page_hide / load / scroll / click (from content scripts)
 - Records tab_open / tab_url_change / tab_focus / tab_blur / tab_close / window_close (from the service worker). Focus comes only from the service worker, so it is recorded on every tab, including pages without the content script, and moving focus into a frame inside a page is not a focus change.
 - Per-tab session_id (UUID) minted at tab_open, carried on every subsequent event for that tab
 - Tab state is kept in `chrome.storage.session`, so a tab keeps its session_id and durations when Chrome stops and restarts the idle service worker. Session storage is cleared when the browser restarts and when the extension is updated, reloaded or disabled. A tab already open then starts a new session_id at its next address change or page event, with no `tab_open`, and its `tab_lifetime_ms`, focus and dwell times count from that event. A tab closed or brought to the front before then records nothing.
 - `tab_close` events carry `tab_lifetime_ms` and `focus_duration_ms` (accumulated time the tab was actually focused)
-- An extension that loads this module without `rex-page-events-redaction` stores every address raw.
+- An extension that loads this module without `rex-content-processing-redaction-url` stores every address raw.
 - Link following (`link_follow` and `link_follow_end`) is the job of `rex-link-follow`, which takes clicks from this module's browser part through `onClickSent`.
 - Each event type can be switched off in configuration; all are on by default.
 
@@ -212,7 +212,7 @@ BRIC defines load, unload, scroll and click as follows. Each definition names it
   - a right click, and a Mac Control-click (button 0 with Control held), is `contextmenu`, recorded as `click_type: right`;
   - `auxclick` is recorded only for the middle button and other buttons, such as a mouse's back and forward buttons, so a right click on Windows, where Chrome also fires `auxclick` after the menu, is still one record.
 - **Fields:** `click_id`, `click_type` (`primary`, `middle`, `right` or `other`), `button` (the browser's button number), `modifier_keys` (any of `shift`, `control`, `alt`, `meta`), `click_count` (1 for a single click, 2 for the second click of a double click), `on_link`, `claimed` (`true` only when another module claimed the click; see below), and the usual `url`, `session_id`, `tab_id` and `date`. `url_shown_at` is when the click's page was shown in its tab: when the click arrives after its tab has moved to another page, and the click's page is the page the tab showed just before, it is that page's shown time.
-- **Link metadata:** for a click on or inside a link (`a[href]`), `link_url` (the absolute address), `link_text` (the visible text with whitespace collapsed, trimmed, at most 200 characters) and `link_target` (the `target` attribute, when it has one). `rex-page-events-redaction` hides `link_url` and `link_text` as its lists and `hidden_link_mode` decide.
+- **Link metadata:** for a click on or inside a link (`a[href]`), `link_url` (the absolute address), `link_text` (the visible text with whitespace collapsed, trimmed, at most 200 characters) and `link_target` (the `target` attribute, when it has one). `rex-content-processing-redaction-url` hides `link_url` and `link_text` as its lists and `hidden_link_mode` decide.
 - **Passive:** the listener never calls `preventDefault` or `stopPropagation` and never delays navigation.
 - **Limits:**
   - A click that a page script stops during the capture phase before it reaches this listener is not recorded.
@@ -281,16 +281,16 @@ This module reads from the `page_events` section of the backend config.
 }
 ```
 
-This records every event type except `scroll`. Lists that hide addresses are configured in `rex-page-events-redaction`'s `page_events_redaction` section.
+This records every event type except `scroll`. Lists that hide addresses are configured in `rex-content-processing-redaction-url`'s own section; see its README.
 
 ## Adopting this version
 
-For an extension that updates from an earlier version of this module (before the split into rex-page-events, rex-page-events-redaction and rex-link-follow).
+For an extension that updates from an earlier version of this module (before the split into rex-page-events, rex-content-processing-redaction-url and rex-link-follow).
 
 **Addresses.** Records now carry raw addresses and titles. To keep hiding them:
 
-- Add `rex-page-events-redaction`: its service-worker part, `@bric/rex-content-processing`, and a collector that runs content processors before it stores a record, such as `rex-data-collection` (and so `rex-local-download`).
-- Move `allow_lists`, `allow_all`, `filter_lists`, `domain_only_lists` and `hidden_link_mode` from `page_events` to `page_events_redaction`, and set `page_events_redaction.enabled: true`.
+- Add `rex-content-processing-redaction-url`: its service-worker part, `@bric/rex-content-processing`, and a collector that runs content processors before it stores a record, such as `rex-data-collection` (and so `rex-local-download`).
+- Move `allow_lists`, `allow_all`, `filter_lists`, `domain_only_lists` and `hidden_link_mode` from `page_events` to `rex-content-processing-redaction-url`'s section, and set `enabled: true` there.
 - The processor's `hidden_link_mode` defaults to `text_only`. Set `hidden_link_mode: "show"` when link following is on, to keep the records earlier versions made.
 
 **Link following.**
