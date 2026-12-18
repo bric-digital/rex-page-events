@@ -52,6 +52,7 @@ export interface ClickMessage extends REXMessage {
   on_link: boolean
   link_url?: string
   link_text?: string
+  link_label?: string
   link_target?: string
   claim?: ClickClaim
 }

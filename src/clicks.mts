@@ -37,10 +37,14 @@ function isRecordedAuxClick(event: MouseEvent): boolean {
   return event.button !== PRIMARY_BUTTON && event.button !== RIGHT_BUTTON
 }
 
+function oneLineOf(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, LINK_TEXT_LIMIT).trimEnd()
+}
+
 function linkTextOf(link: Element): string {
   const text = link instanceof HTMLElement ? link.innerText : link.textContent
 
-  return (text ?? '').replace(/\s+/g, ' ').trim().slice(0, LINK_TEXT_LIMIT).trimEnd()
+  return oneLineOf(text ?? '')
 }
 
 function absoluteAddressOf(href: string, doc: Document): string {
@@ -65,6 +69,7 @@ function newClickId(): string {
 function linkFieldsOf(link: Element, doc: Document): Partial<ClickMessage> {
   const href = link.getAttribute('href') ?? ''
   const target = link.getAttribute('target')
+  const label = oneLineOf(link.getAttribute('aria-label') ?? '')
   const fields: Partial<ClickMessage> = {
     on_link: true,
     link_url: absoluteAddressOf(href, doc),
@@ -73,6 +78,10 @@ function linkFieldsOf(link: Element, doc: Document): Partial<ClickMessage> {
 
   if (target !== null && target !== '') {
     fields.link_target = target
+  }
+
+  if (label !== '') {
+    fields.link_label = label
   }
 
   return fields

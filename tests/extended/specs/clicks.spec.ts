@@ -77,6 +77,7 @@ test.describe('click records', () => {
       link_text: 'Result title',
       link_target: '_blank',
     })
+    expect('link_label' in clicks[0]).toBe(false)
     expect(typeof clicks[0].click_id).toBe('string')
     expect(clicks[0].click_id.length).toBeGreaterThan(0)
     expect(Number.isInteger(clicks[0].when)).toBe(true)
@@ -98,6 +99,7 @@ test.describe('click records', () => {
     expect('link_url' in clicks[0]).toBe(false)
     expect('link_text' in clicks[0]).toBe(false)
     expect('link_target' in clicks[0]).toBe(false)
+    expect('link_label' in clicks[0]).toBe(false)
   })
 
   test('a link without a target records no link_target', async ({ context, serviceWorker }) => {
@@ -245,6 +247,59 @@ test.describe('click records', () => {
     const clicks = await settledClicks(page, serviceWorker)
 
     expect(clicks[0].link_text).toBe('Two words')
+  })
+
+  test('a link with only an aria-label records it as link_label', async ({ context, serviceWorker }) => {
+    await startModule(serviceWorker)
+
+    const { page } = await openTestPage(context, '<a id="icon" href="/destination" aria-label="Source title" style="display: inline-block; width: 40px; height: 20px"></a>')
+
+    await page.click('#icon')
+
+    const clicks = await settledClicks(page, serviceWorker)
+
+    expect(clicks.length).toBe(1)
+    expect(clicks[0].link_text).toBe('')
+    expect(clicks[0].link_label).toBe('Source title')
+  })
+
+  test('a link with visible text and an aria-label records both', async ({ context, serviceWorker }) => {
+    await startModule(serviceWorker)
+
+    const { page } = await openTestPage(context, '<a id="page" href="/destination" aria-label="Page 2">2</a>')
+
+    await page.click('#page')
+
+    const clicks = await settledClicks(page, serviceWorker)
+
+    expect(clicks.length).toBe(1)
+    expect(clicks[0].link_text).toBe('2')
+    expect(clicks[0].link_label).toBe('Page 2')
+  })
+
+  test('link_label is collapsed and trimmed like link_text', async ({ context, serviceWorker }) => {
+    await startModule(serviceWorker)
+
+    const { page } = await openTestPage(context, '<a id="spaced" href="/destination" aria-label="  Source \n  title  ">Text</a>')
+
+    await page.click('#spaced')
+
+    const clicks = await settledClicks(page, serviceWorker)
+
+    expect(clicks[0].link_label).toBe('Source title')
+  })
+
+  test('a blank aria-label records no link_label', async ({ context, serviceWorker }) => {
+    await startModule(serviceWorker)
+
+    const { page } = await openTestPage(context, '<a id="blank-label" href="/destination" aria-label="   ">Text</a>')
+
+    await page.click('#blank-label')
+
+    const clicks = await settledClicks(page, serviceWorker)
+
+    expect(clicks.length).toBe(1)
+    expect('link_label' in clicks[0]).toBe(false)
   })
 
   test('event_types.click false records no click', async ({ context, serviceWorker }) => {

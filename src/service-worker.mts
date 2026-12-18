@@ -538,6 +538,7 @@ function clickExtrasOf(message: ClickMessage): Record<string, unknown> {
     on_link: message.on_link,
     link_url: linkAddressOf(message),
     link_text: message.link_text,
+    link_label: message.link_label,
     link_target: message.link_target,
     claimed: message.claim === undefined ? undefined : true,
   }
