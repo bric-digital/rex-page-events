@@ -220,6 +220,14 @@ BRIC defines load, unload, scroll and click as follows. Each definition names it
   - Controls that are not links, such as buttons that script turns into navigation, record `on_link: false`.
   - Links inside a shadow root record `on_link: false`.
 
+### When the service worker does not receive a message
+
+If Chrome replaces a service worker that had stopped answering, it rejects the messages that worker never took. The page sends such a message again, up to three times, half a second apart. The record keeps the time the event happened. It arrives late, so records can reach the server out of order.
+
+- A page that is closed or left before Chrome replaces the worker cannot send its messages again, so those are lost.
+- A message the worker took but had not saved when it stopped is not sent again.
+- A page opened while the worker is not answering has no content script until a new worker starts, so nothing on it is recorded before then.
+
 ### Click IDs and claims for other modules
 
 Other modules in the same page part can tie their own work to a click, say where it leads, and hear when it is sent. These functions are named exports of `@bric/rex-page-events/browser`:
@@ -361,6 +369,7 @@ The `extended` specs:
 - `service-worker-restart.spec.ts`: verifies that tab state survives Chrome stopping and restarting the idle service worker.
 - `slow-handler.spec.ts`: verifies that a handler that never finishes logs a warning, and that handlers that finish do not.
 - `clicks.spec.ts`: verifies click records, click IDs and claims, and that `onClickSent` reports each click message once, with its claim.
+- `unreceived-messages.spec.ts`: verifies that a click made while the service worker is blocked is recorded once, with the time of the click, by the worker that replaces it.
 - `configuration.spec.ts`: verifies the event type switches.
 
 Add coverage here when changing behavior.

@@ -7,6 +7,7 @@ import {
 } from '@bric/rex-core/types'
 
 import { watchClicks } from './clicks.mjs'
+import { sendUntilReceived } from './send.mjs'
 import { type ClickMessage, type PageEventMessage, type REXPageEventsConfiguration, type ScrollPosition } from './types.mjs'
 
 export { claimClick, clickIdFor, onClickSent } from './clicks.mjs'
@@ -192,7 +193,7 @@ class REXPageEventsModule extends REXClientModule {
   }
 
   private send(message: PageEventMessage | ClickMessage): void {
-    chrome.runtime.sendMessage(message).catch((error: unknown) => {
+    sendUntilReceived(message).catch((error: unknown) => {
       console.debug('[rex-page-events] sendMessage failed', error)
     })
   }
